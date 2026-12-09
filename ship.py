@@ -1,4 +1,5 @@
 from game import GameActor
+from sdk import SimeisError
 
 class Ship(GameActor):
     def __init__(self, sdk, player_id, station_id, ship_id, msg):
@@ -8,11 +9,14 @@ class Ship(GameActor):
         self.ship_id = ship_id
         self.sdk = sdk
         self.alive = True
-
+        self.state = "refuel"
+        self.mine_pos = None
+        
     # Ici, j'initialise mon ship
     # Exécuté une seule fois
     def init(self):
         self.log("Init ship")      # Message à afficher dans les logs
+        self.log("Status:", str(self.sdk.get_ship_status(self.ship_id)))
 
     # Ici, je gère les messages envoyés par mes compatriotes
     def handle_message(self, src, msg):
@@ -21,10 +25,62 @@ class Ship(GameActor):
     # Ici, le code qui sera appelé en boucle
     # Retourne le nombre de secondes à attendre avant l'exécution
     # de la prochaine boucle
-    def loop(self):
-        self.msg.put(ship_message="coucou") # Message à envoyer aux autres acteurs
-        return 1    # J'ai décidé que j'attendrai 1 sec avant la prochaine boucle
-
+    
+        def loop(self):
+            try:
+                getattr(self, f"step_{self.state}")()
+            except SimeisError as e:
+                self.log(f"Erreur API ({self.state}): {e}")
+            return 1
+    
+        def is_idle(self):
+            return self.sdk.get_ship_status(self.ship_id)["state"] == "Idle"
+    
+        def cargo_full(self, ship):
+            # À adapter avec les vrais noms de champs vus dans le log "Status:"
+            used = ship.get("cargo_usage", 0)
+            capacity = ship.get("cargo_capacity", 1)
+            return used >= capacity * 0.95
+    
+        def go_to(self, position):
+            # wait_end=False : ne bloque pas le thread
+            self.sdk.travel(self.ship_id, position, wait_end=False)
+    
+        def step_refuel(self):
+            sta, sid = self.station_id, self.ship_id
+            self.sdk.buy_fuel_for_refuel(sta, sid)
+            self.sdk.refuel_ship(sta, sid)
+            self.sdk.buy_hull_for_repair(sta, sid)
+            self.sdk.repair_ship(sta, sid)
+            self.state = "choose_planet"
+    
+        def step_choose_planet(self):
+            planets = self.sdk.scan_planets(self.station_id)  # triées par distance
+            if not planets:
+                self.log("Aucune planète trouvée")
+                return
+            self.mine_pos = planets[0]["position"]
+            self.go_to(self.mine_pos)
+            self.state = "travel_to_mine"
+    
+        def step_travel_to_mine(self):
+            if self.is_idle():
+                self.sdk.start_extraction(self.ship_id)
+                self.state = "mining"
+    
+        def step_mining(self):
+            if self.cargo_full(self.sdk.get_ship_status(self.ship_id)):
+                self.sdk.stop_extraction(self.ship_id)
+                station = self.sdk.get_station_status(self.station_id)
+                self.go_to(station["position"])
+                self.state = "travel_to_station"
+    
+        def step_travel_to_station(self):
+            if self.is_idle():
+                self.sdk.unload_all(self.station_id, self.ship_id)
+                self.msg.put(ship_unloaded=self.ship_id)  # prévient le trader
+                self.state = "refuel"
+            
 def acheter_premier_vaisseau(sdk, player_id, station_id, poste):
     all_ships = sdk.shop_list_ship(station_id)
     # Ordonnés du - cher au + cher
