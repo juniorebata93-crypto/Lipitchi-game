@@ -23,3 +23,5 @@ class Trader(GameActor):
     def loop(self):
         self.msg.put(trader_message="coucou") # Message à envoyer aux autres acteurs
         return 1    # J'ai décidé que j'attendrai 1 sec avant la prochaine boucle
+
+
