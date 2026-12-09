@@ -1,9 +1,10 @@
-import time                      
+import time             
+from ship import Ship         
 from sdk import SimeisSDK        # On récupère la "télécommande" du jeu (dans sdk.py)
 
 IP = "78.123.114.124"            
 PORT = 42666                     
-USERNAME = str(int('moi')) 
+USERNAME = "moi"
 
 sdk = SimeisSDK(USERNAME, IP, PORT)   # Connexion au serveur et création du joueur
 
