@@ -3,7 +3,7 @@ from sdk import SimeisSDK        # On récupère la "télécommande" du jeu (dan
 
 IP = "78.123.114.124"            
 PORT = 42666                     
-USERNAME = str(int(moi)) 
+USERNAME = str(int('moi')) 
 
 sdk = SimeisSDK(USERNAME, IP, PORT)   # Connexion au serveur et création du joueur
 
