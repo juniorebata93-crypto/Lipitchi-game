@@ -32,3 +32,5 @@ def acheter_premier_vaisseau(sdk, player_id, station_id, poste):
     ship_id = all_ships[0]["id"]
     sdk.buy_ship(station_id, ship_id)
     return Ship(sdk, player_id, station_id, ship_id, poste.new(f"ship-{ship_id}"))
+    
+    
