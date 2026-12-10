@@ -29,6 +29,7 @@ class Ship(GameActor):
         def loop(self):
             try:
                 getattr(self, f"step_{self.state}")()
+                self.log("Etape :", self.state, "/ soute :", str(self.sdk.get_ship_status(self.ship_id)["cargo"]["usage"]))   # <-- AJOUTER
             except SimeisError as e:
                 self.log(f"Erreur API ({self.state}): {e}")
             return 1
@@ -38,8 +39,8 @@ class Ship(GameActor):
     
         def cargo_full(self, ship):
             # À adapter avec les vrais noms de champs vus dans le log "Status:"
-            used = ship.get("cargo_usage", 0)
-            capacity = ship.get("cargo_capacity", 1)
+            used = ship["cargo"]["usage"]            # <-- MODIFIER
+            capacity = ship["cargo"]["capacity"]     # <-- MODIFIER
             return used >= capacity * 0.95
     
         def go_to(self, position):
@@ -56,6 +57,7 @@ class Ship(GameActor):
     
         def step_choose_planet(self):
             planets = self.sdk.scan_planets(self.station_id)  # triées par distance
+            planets = [p for p in planets if p.get("solid", True)]   # <-- AJOUTER
             if not planets:
                 self.log("Aucune planète trouvée")
                 return
