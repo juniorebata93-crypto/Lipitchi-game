@@ -87,6 +87,18 @@ def acheter_premier_vaisseau(sdk, player_id, station_id, poste):
     # je prends le 1er prix
     ship_id = all_ships[0]["id"]
     sdk.buy_ship(station_id, ship_id)
+
+    # Recruter le pilote et le mettre dans le vaisseau
+    pilote = sdk.hire_crew(station_id, "pilot")
+    sdk.assign_crew_to_ship(station_id, ship_id, pilote["id"], "pilot")
+
+    # Acheter le module de minage
+    module = sdk.buy_module_on_ship(station_id, ship_id, "Miner")
+
+    # Recruter l'opérateur et le mettre sur le module
+    operateur = sdk.hire_crew(station_id, "operator")
+    sdk.assign_crew_to_ship(station_id, ship_id, operateur["id"], module["id"])
+
     return Ship(sdk, player_id, station_id, ship_id, poste.new(f"ship-{ship_id}"))
     
     
