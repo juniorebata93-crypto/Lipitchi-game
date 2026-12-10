@@ -132,3 +132,4 @@ def acheter_premier_vaisseau(sdk, player_id, station_id, poste):
     print("Pilote et opérateur recrutés et assignés :", pilote["id"], operateur["id"])  
     return Ship(sdk, player_id, station_id, ship_id, poste.new(f"ship-{ship_id}"))
     
+    
