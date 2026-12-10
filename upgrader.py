@@ -3,12 +3,16 @@ from sdk import SimeisError
 
 name = "Lucien"
 
-# Argent qu'on garde toujours pour les autres (module, équipage, carburant)
-RESERVE = 8000
+RESERVE = 100000     
 
-# Combien d'unités on essaie d'acheter (à changer si besoin)
-NB_CARGO = 10
+NB_CARGO = 20       
+
+# On arrête d'acheter du cargo quand le vaisseau atteint cette capacité
+CARGO_MAX = 1000
 NB_HULL = 10
+
+# On fait le plein quand le réservoir est à moitié vide ou moins
+SEUIL_FUEL = 0.5
 
 
 class Upgrader(GameActor):
@@ -19,9 +23,8 @@ class Upgrader(GameActor):
         self.alive = True
         self.station_id = None
         self.ship_id = None
-        self.reactor_achete = False    # pour ne l'acheter qu'une seule fois
+        self.reactor_achete = False    # ces trois-là ne s'achètent qu'une fois
         self.shield_achete = False
-        self.cargo_achete = False
         self.hull_achete = False
 
     # Exécuté une seule fois au démarrage
@@ -46,15 +49,18 @@ class Upgrader(GameActor):
         self.ship_id = joueur["ships"][0]
         argent = joueur["money"]
 
-        # Si on a déjà tout acheté, on vérifie plus rarement
-        if self.shield_achete and self.reactor_achete and self.cargo_achete and self.hull_achete:
-            return 30
+        # On lit l'état du vaisseau une seule fois pour ce passage
+        statut = self.sdk.get_ship_status(self.ship_id)
+        capacite = statut["cargo"]["capacity"]
+
+        # Le carburant passe avant tout le reste
+        self.faire_le_plein(statut)
 
         # On regarde les prix actuels
         liste = self.sdk.list_ship_upgrades(self.station_id, self.ship_id)
-        self.log(f"Argent : {argent} / Améliorations : {liste}")
+        self.log(f"Argent : {argent} / Cargo : {capacite}")
 
-        # On Achète le shield 
+        # On Achète le shield (une seule fois)
         if self.shield_achete == False:
             prix = liste["shield"]["price"]
             if argent - prix >= RESERVE:
@@ -62,7 +68,7 @@ class Upgrader(GameActor):
                 self.shield_achete = True
                 return 2
 
-        # On Achète le reactor 
+        # On Achète le reactor (une seule fois)
         if self.reactor_achete == False:
             prix = liste["reactor"]["price"]
             if argent - prix >= RESERVE:
@@ -70,15 +76,14 @@ class Upgrader(GameActor):
                 self.reactor_achete = True
                 return 2
 
-        # On Achète le cargo 
-        if self.cargo_achete == False:
+        # On Achète du cargo encore et encore tant qu'on n'a pas atteint la limite
+        if capacite < CARGO_MAX:
             prix = liste["cargo"]["price"] * NB_CARGO
             if argent - prix >= RESERVE:
                 self.agrandir("cargo", NB_CARGO)
-                self.cargo_achete = True
                 return 2
 
-        # On Achète la coque (hull)
+        # On Achète la coque 
         if self.hull_achete == False:
             prix = liste["hull"]["price"] * NB_HULL
             if argent - prix >= RESERVE:
@@ -86,7 +91,27 @@ class Upgrader(GameActor):
                 self.hull_achete = True
                 return 2
 
-        return 10    # on recommence dans 10 secondes
+            self.log(f"Rien acheté : argent {argent}, il faut garder {RESERVE}")
+        return 5
+
+    # Fait le plein si le vaisseau est à la station et que le réservoir est bas
+    def faire_le_plein(self, statut):
+        try:
+            station = self.sdk.get_station_status(self.station_id)
+
+            # Si le vaisseau n'est pas à la station, on ne peut pas faire le plein
+            if statut["position"] != station["position"]:
+                return
+
+            # Si le réservoir est encore assez plein, on ne fait rien
+            if statut["fuel_tank"] > statut["fuel_tank_capacity"] * SEUIL_FUEL:
+                return
+
+            self.sdk.buy_fuel_for_refuel(self.station_id, self.ship_id)
+            self.sdk.refuel_ship(self.station_id, self.ship_id)
+            self.log("Plein de carburant effectué")
+        except SimeisError as e:
+            self.log(f"Plein refusé : {e}")
 
     # On Achète une amélioration (shield, reactor) et écrit le résultat dans les logs
     def acheter(self, nom):
