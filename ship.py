@@ -20,7 +20,7 @@ class Ship(GameActor):
 
     # Ici, je gère les messages envoyés par mes compatriotes
     def handle_message(self, src, msg):
-        super().handle_message(src, msg)    # LAISSEZ ÇA ICI SVP
+        super().handle_message(src, msg)    
 
     # Ici, le code qui sera appelé en boucle
     # Retourne le nombre de secondes à attendre avant l'exécution
@@ -29,7 +29,7 @@ class Ship(GameActor):
         def loop(self):
             try:
                 getattr(self, f"step_{self.state}")()
-                self.log("Etape :", self.state, "/ soute :", str(self.sdk.get_ship_status(self.ship_id)["cargo"]["usage"]))   # <-- AJOUTER
+                self.log("Etape :", self.state, "/ soute :", str(self.sdk.get_ship_status(self.ship_id)["cargo"]["usage"]))   
             except SimeisError as e:
                 self.log(f"Erreur API ({self.state}): {e}")
             return 1
@@ -39,8 +39,8 @@ class Ship(GameActor):
     
         def cargo_full(self, ship):
             # À adapter avec les vrais noms de champs vus dans le log "Status:"
-            used = ship["cargo"]["usage"]            # <-- MODIFIER
-            capacity = ship["cargo"]["capacity"]     # <-- MODIFIER
+            used = ship["cargo"]["usage"]            
+            capacity = ship["cargo"]["capacity"]     
             return used >= capacity * 0.95
     
         def go_to(self, position):
@@ -57,7 +57,7 @@ class Ship(GameActor):
     
         def step_choose_planet(self):
             planets = self.sdk.scan_planets(self.station_id)  # triées par distance
-            planets = [p for p in planets if p.get("solid", True)]   # <-- AJOUTER
+            planets = [p for p in planets if p.get("solid", True)]   
             if not planets:
                 self.log("Aucune planète trouvée")
                 return
@@ -80,6 +80,9 @@ class Ship(GameActor):
         def step_travel_to_station(self):
             if self.is_idle():
                 self.sdk.unload_all(self.station_id, self.ship_id)
+                for res, qte in self.sdk.get_station_resources(self.station_id).items():               
+                    if res.lower() not in ("fuel", "hull") and qte > 0:                                
+                        self.log("Vente :", res, str(self.sdk.sell_resource(self.station_id, res, qte)))   
                 self.msg.put(ship_unloaded=self.ship_id)  # prévient le trader
                 self.state = "refuel"
             
@@ -103,4 +106,7 @@ def acheter_premier_vaisseau(sdk, player_id, station_id, poste):
 
     return Ship(sdk, player_id, station_id, ship_id, poste.new(f"ship-{ship_id}"))
     
+    sdk.assign_crew_to_ship(station_id, ship_id, operateur["id"], module["id"])
+    print("Pilote et opérateur recrutés et assignés :", pilote["id"], operateur["id"])  
+    return Ship(sdk, player_id, station_id, ship_id, poste.new(f"ship-{ship_id}"))
     
