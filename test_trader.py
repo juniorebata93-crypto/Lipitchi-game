@@ -1,13 +1,24 @@
-import time                      
-from sdk import SimeisSDK        # On récupère la "télécommande" du jeu (dans sdk.py)
+# On récupère la "télécommande" du jeu dans sdk.py
+from sdk import SimeisSDK
 
-IP = "78.123.114.124"            
-PORT = 42666                     
-USERNAME = str(int(time.time())) 
+# On connecte le serveur avec le nom du joueur l'adresse du serveur et le port
+sdk = SimeisSDK("Youplala", "78.123.114.124", 42666)
 
-sdk = SimeisSDK(USERNAME, IP, PORT)   # Connexion au serveur et création du joueur
+# On demande au jeu l'état du joueur 
+player = sdk.get_player_status()
 
-player = sdk.get_player_status()      # On demande l'état du joueur au serveur
-print("Nom :", USERNAME)                      # Affiche le nom du joueur
-print("Mon argent :", player["money"])        # Affiche l'argent
-print("Mes stations :", player["stations"])   # Affiche la liste des stations
+# On prend la première station de la liste
+station_id = player["stations"][0]
+
+# On affiche l'argent
+print("Mon argent :", player["money"])
+
+# On vérifie au jeu si notre station a un trader
+print("A un trader :", sdk.station_has_trader(station_id))
+
+# On embauche un trader seulement s'il n'y en a pas déjà un
+if not sdk.station_has_trader(station_id):
+    # On demande au jeu d'embaucher un trader à la station
+    crew = sdk.hire_crew(station_id, "trader")
+    # On affiche la réponse du jeu
+    print("Réponse embauche :", crew)
