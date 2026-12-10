@@ -146,9 +146,9 @@ class Facteur:
 
 ### Game init
 
-USERNAME = "mon_user"
-IP = "0.0.0.0"
-PORT = 8080
+USERNAME = "ANGE-" + str(int(time.time()))
+IP = "78.123.114.124"
+PORT = 42666
 
 # Condition pour checker si on importe le code,
 #   ou si on l'exécute dans le terminal
