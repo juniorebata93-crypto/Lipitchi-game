@@ -1,5 +1,5 @@
 from game import GameActor
-from sdk import SimeisError
+from sdk import SimeisError, get_dist
 
 class Ship(GameActor):
     def __init__(self, sdk, player_id, station_id, ship_id, msg):
@@ -56,12 +56,32 @@ class Ship(GameActor):
         self.state = "choose_planet"
 
     def step_choose_planet(self):
-        planets = self.sdk.scan_planets(self.station_id)  # triées par distance
-        planets = [p for p in planets if p.get("solid", True)]   
+        planets = self.sdk.scan_planets(self.station_id)
+        planets = [p for p in planets if p.get("solid", True)][:5]
         if not planets:
             self.log("Aucune planète trouvée")
             return
-        self.mine_pos = planets[0]["position"]
+
+        prix = self.sdk.get_market_prices()
+        prix = prix.get("prices", prix)
+        ship = self.sdk.get_ship_status(self.ship_id)
+        base = self.sdk.get_station_status(self.station_id)["position"]
+
+        def score(planete):
+            taux = self.sdk.compute_ship_mining_rate(self.ship_id, planete["position"])
+            taux = {r: t for r, t in taux.items() if r in prix and t > 0}
+            if not taux:
+                return 0
+            total = sum(taux.values())
+            capacite = ship["cargo"]["capacity"]
+            gain = capacite * sum(t * prix[r] for r, t in taux.items()) / total
+            trajet = 2 * get_dist(base, planete["position"]) / ship["stats"]["speed"]
+            return gain / (capacite / total + trajet)
+
+        scores = [score(p) for p in planets]
+        meilleur = max(scores)
+        self.log("Scores des planètes :", str(scores))
+        self.mine_pos = planets[scores.index(meilleur)]["position"]
         self.go_to(self.mine_pos)
         self.state = "travel_to_mine"
 
