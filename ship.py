@@ -38,13 +38,11 @@ class Ship(GameActor):
         return self.sdk.get_ship_status(self.ship_id)["state"] == "Idle"
 
     def cargo_full(self, ship):
-        # À adapter avec les vrais noms de champs vus dans le log "Status:"
         used = ship["cargo"]["usage"]            
         capacity = ship["cargo"]["capacity"]     
         return used >= capacity * 0.95
 
     def go_to(self, position):
-        # wait_end=False : ne bloque pas le thread
         self.sdk.travel(self.ship_id, position, wait_end=False)
 
     def step_refuel(self):
@@ -110,8 +108,6 @@ class Ship(GameActor):
         
 def acheter_premier_vaisseau(sdk, player_id, station_id, poste):
     all_ships = sdk.shop_list_ship(station_id)
-    # Ordonnés du - cher au + cher
-    # je prends le 1er prix
     ship_id = all_ships[0]["id"]
     sdk.buy_ship(station_id, ship_id)
 
